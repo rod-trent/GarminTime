@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">Garmin Time</string>
+    <string name="widget_name">Watch battery</string>
+    <string name="widget_description">Shows the battery left on your Garmin watch.</string>
+    <string name="watch_label">Watch</string>
+    <string name="phone_label">Phone</string>
+</resources>
