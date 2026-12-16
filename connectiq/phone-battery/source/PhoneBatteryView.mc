@@ -6,28 +6,47 @@ import Toybox.WatchUi;
 
 class PhoneBatteryView extends WatchUi.View {
     private var _timer as Timer.Timer?;
+    private var _visible as Boolean;
 
     public function initialize() {
         View.initialize();
+        _visible = false;
     }
 
     public function onShow() as Void {
-        publishPhoneComplication();
-        transmitWatchBattery(false);
+        _visible = true;
         if (_timer == null) {
             _timer = new Timer.Timer();
         }
-        _timer.start(method(:onTick), 60000, true);
+        // Wait until the screen has stayed open. Sending during the first
+        // frame crashed the watch when the screen was closed immediately.
+        _timer.start(method(:onFirstTick), 1000, false);
     }
 
     public function onHide() as Void {
+        _visible = false;
         var timer = _timer;
         if (timer != null) {
             timer.stop();
         }
     }
 
+    public function onFirstTick() as Void {
+        if (!_visible) {
+            return;
+        }
+        transmitWatchBattery(false);
+        WatchUi.requestUpdate();
+        var timer = _timer;
+        if (timer != null) {
+            timer.start(method(:onTick), 5000, true);
+        }
+    }
+
     public function onTick() as Void {
+        if (!_visible) {
+            return;
+        }
         transmitWatchBattery(false);
         WatchUi.requestUpdate();
     }

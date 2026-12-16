@@ -6,7 +6,8 @@
         name="@Strings.AppName"
         entry="PhoneBatteryFieldApp"
         launcherIcon="@Drawables.LauncherIcon"
-        minApiLevel="5.0.0">
+        minApiLevel="5.0.0"
+        version="1.0.0">
         <iq:products>
             <!-- BEGIN PRODUCTS -->
             <iq:product id="approachs50"/>

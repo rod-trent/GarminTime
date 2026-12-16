@@ -1,8 +1,6 @@
 package com.rodtrent.garmintime
 
 import android.content.Context
-import android.content.Intent
-import android.content.IntentFilter
 import android.os.BatteryManager
 
 data class PhoneCharge(val percent: Int, val charging: Boolean)
@@ -12,18 +10,13 @@ object BatteryStore {
     private const val WATCH_PERCENT = "watch_percent"
     private const val WATCH_CHARGING = "watch_charging"
     private const val WATCH_AT = "watch_at"
+    private const val WATCH_NAME = "watch_name"
     private const val STATUS = "status"
 
     fun readPhone(context: Context): PhoneCharge {
-        val intent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-            ?: return PhoneCharge(-1, false)
-        val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
-        val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
-        val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
-        val percent = if (level >= 0 && scale > 0) (level * 100) / scale else -1
-        val charging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
-            status == BatteryManager.BATTERY_STATUS_FULL
-        return PhoneCharge(percent, charging)
+        val manager = context.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
+        val percent = manager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+        return PhoneCharge(if (percent in 0..100) percent else -1, manager.isCharging)
     }
 
     fun saveWatch(context: Context, percent: Int, charging: Boolean) {
@@ -46,6 +39,18 @@ object BatteryStore {
 
     fun watchUpdatedAt(context: Context): Long {
         return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong(WATCH_AT, 0L)
+    }
+
+    fun saveWatchName(context: Context, name: String) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(WATCH_NAME, name)
+            .apply()
+    }
+
+    fun watchName(context: Context): String {
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(WATCH_NAME, "")
+            .orEmpty()
     }
 
     fun setStatus(context: Context, status: String) {

@@ -24,7 +24,7 @@ class MainActivity : AppCompatActivity() {
     private val notificationPermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) {
-        SyncService.start(this)
+        startSync()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -33,10 +33,22 @@ class MainActivity : AppCompatActivity() {
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
-            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS).also {
+                // The permission callback starts sync. Refresh the widget now either way.
+                WatchBatteryWidget.update(this)
+            }
         } else {
-            SyncService.start(this)
+            startSync()
         }
+    }
+
+    private fun startSync() {
+        try {
+            SyncService.start(this)
+        } catch (_: Exception) {
+            BatteryStore.setStatus(this, "Could not start watch sync")
+        }
+        WatchBatteryWidget.update(this)
     }
 
     override fun onStart() {
@@ -52,6 +64,8 @@ class MainActivity : AppCompatActivity() {
     private fun render() {
         val watch = BatteryStore.watchPercent(this)
         val watchCharging = BatteryStore.watchCharging(this)
+        val watchName = BatteryStore.watchName(this).trim()
+        findViewById<TextView>(R.id.watch_label).text = watchName.ifEmpty { getString(R.string.watch_label) }
         findViewById<TextView>(R.id.watch_value).text = formatPercent(watch, watchCharging)
         val updatedAt = BatteryStore.watchUpdatedAt(this)
         findViewById<TextView>(R.id.watch_updated).text = if (updatedAt == 0L) {

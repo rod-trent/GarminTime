@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.Handler
 import android.os.Looper
+import androidx.core.content.ContextCompat
 import com.garmin.android.connectiq.ConnectIQ
 import com.garmin.android.connectiq.IQApp
 import com.garmin.android.connectiq.IQDevice
@@ -26,12 +27,14 @@ class ConnectBridge(private val app: Context) {
     private var sdkReady = false
     private var started = false
     private var devices: List<IQDevice> = emptyList()
-    private var lastPayload: String? = null
+    private var deliveredPayload: String? = null
+    private var lastSendAt = 0L
+    private var lastHeardId = Long.MIN_VALUE
 
     private val tick = object : Runnable {
         override fun run() {
-            sendPhoneBattery(force = true)
-            handler.postDelayed(this, KEEPALIVE_MS)
+            sendPhoneBattery(force = deliveredPayload == null)
+            handler.postDelayed(this, if (deliveredPayload == null) RETRY_MS else KEEPALIVE_MS)
         }
     }
 
@@ -61,10 +64,11 @@ class ConnectBridge(private val app: Context) {
         }
     }
 
-    private val messageListener = ConnectIQ.IQApplicationEventListener { _, _, message, status ->
-        if (status != ConnectIQ.IQMessageStatus.SUCCESS) {
+    private val messageListener = ConnectIQ.IQApplicationEventListener { device, _, message, status ->
+        if (status != ConnectIQ.IQMessageStatus.SUCCESS || device == null) {
             return@IQApplicationEventListener
         }
+        noteHeard(device)
         val text = messageText(message) ?: return@IQApplicationEventListener
         if (!text.startsWith("w:")) {
             return@IQApplicationEventListener
@@ -74,6 +78,8 @@ class ConnectBridge(private val app: Context) {
         val charging = parts.getOrNull(2) == "1"
         BatteryStore.saveWatch(app, percent, charging)
         WatchBatteryWidget.update(app)
+        // The watch only learns the phone battery from our reply.
+        sendPhoneBattery(force = false)
     }
 
     fun start() {
@@ -85,9 +91,19 @@ class ConnectBridge(private val app: Context) {
             return
         }
         started = true
-        app.registerReceiver(batteryReceiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-        connectIQ.initialize(app, false, sdkListener)
-        handler.postDelayed(tick, KEEPALIVE_MS)
+        try {
+            ContextCompat.registerReceiver(
+                app,
+                batteryReceiver,
+                IntentFilter(Intent.ACTION_BATTERY_CHANGED),
+                ContextCompat.RECEIVER_NOT_EXPORTED
+            )
+            connectIQ.initialize(app, false, sdkListener)
+        } catch (_: Exception) {
+            sdkReady = false
+            BatteryStore.setStatus(app, "Could not connect to Garmin Connect")
+        }
+        handler.postDelayed(tick, RETRY_MS)
     }
 
     fun sendPhoneBattery(force: Boolean) {
@@ -99,33 +115,64 @@ class ConnectBridge(private val app: Context) {
             return
         }
         val payload = "p:${phone.percent}:${if (phone.charging) 1 else 0}"
-        if (!force && payload == lastPayload) {
+        val now = System.currentTimeMillis()
+        if (!force && payload == deliveredPayload && now - lastSendAt < QUIET_MS) {
             return
         }
-        lastPayload = payload
-        var sent = 0
-        for (device in devices) {
-            val connected = try {
-                connectIQ.getDeviceStatus(device) == IQDevice.IQDeviceStatus.CONNECTED
-            } catch (_: InvalidStateException) {
-                false
-            } catch (_: ServiceUnavailableException) {
-                false
+        if (!force && payload != deliveredPayload && now - lastSendAt < RETRY_MS) {
+            return
+        }
+        val targets = devices.filter { device ->
+            deviceConnected(device) || device.deviceIdentifier == lastHeardId
+        }
+        if (targets.isEmpty()) {
+            if (devices.isEmpty()) {
+                BatteryStore.setStatus(app, "No Garmin device paired in Garmin Connect")
             }
-            if (!connected) {
-                continue
-            }
+            return
+        }
+        lastSendAt = now
+        for (device in targets) {
+            saveWatchName(device)
             for (iqApp in apps) {
                 try {
-                    connectIQ.sendMessage(device, iqApp, payload) { _, _, _ -> }
-                    sent += 1
+                    connectIQ.sendMessage(device, iqApp, payload) { _, _, status ->
+                        if (status == ConnectIQ.IQMessageStatus.SUCCESS) {
+                            deliveredPayload = payload
+                        } else if (deliveredPayload != payload) {
+                            BatteryStore.setStatus(app, "Phone battery was not delivered")
+                        }
+                    }
                 } catch (_: InvalidStateException) {
                 } catch (_: ServiceUnavailableException) {
                 }
             }
         }
-        if (sent == 0 && devices.isEmpty()) {
-            BatteryStore.setStatus(app, "No Garmin device paired in Garmin Connect")
+    }
+
+    private fun noteHeard(device: IQDevice) {
+        lastHeardId = device.deviceIdentifier
+        if (devices.none { it.deviceIdentifier == device.deviceIdentifier }) {
+            devices = devices + device
+        }
+        saveWatchName(device)
+    }
+
+    private fun saveWatchName(device: IQDevice) {
+        val name = device.friendlyName?.trim().orEmpty()
+        if (name.isNotEmpty() && name != BatteryStore.watchName(app)) {
+            BatteryStore.saveWatchName(app, name)
+            WatchBatteryWidget.update(app)
+        }
+    }
+
+    private fun deviceConnected(device: IQDevice): Boolean {
+        return try {
+            connectIQ.getDeviceStatus(device) == IQDevice.IQDeviceStatus.CONNECTED
+        } catch (_: InvalidStateException) {
+            false
+        } catch (_: ServiceUnavailableException) {
+            false
         }
     }
 
@@ -146,12 +193,10 @@ class ConnectBridge(private val app: Context) {
                 }
             }
         }
-        val connected = devices.count { device ->
-            try {
-                connectIQ.getDeviceStatus(device) == IQDevice.IQDeviceStatus.CONNECTED
-            } catch (_: Exception) {
-                false
-            }
+        val connected = devices.count { device -> deviceConnected(device) }
+        val named = devices.firstOrNull { deviceConnected(it) } ?: devices.firstOrNull()
+        if (named != null) {
+            saveWatchName(named)
         }
         if (devices.isEmpty()) {
             BatteryStore.setStatus(app, "No Garmin device paired in Garmin Connect")
@@ -181,5 +226,7 @@ class ConnectBridge(private val app: Context) {
 
     companion object {
         private const val KEEPALIVE_MS = 15 * 60 * 1000L
+        private const val RETRY_MS = 5 * 1000L
+        private const val QUIET_MS = 4 * 1000L
     }
 }

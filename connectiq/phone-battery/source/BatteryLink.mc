@@ -16,7 +16,9 @@ function applyPhoneMessage(data as Object) as Void {
         return;
     }
     var text = data as String;
-    if ((text.length() < 3) || (text.substring(0, 2) != "p:")) {
+    // substring() is a new String. == and != compare references, so the
+    // prefix has to be checked with equals() or every message is ignored.
+    if ((text.length() < 3) || !text.substring(0, 2).equals("p:")) {
         return;
     }
 
@@ -91,17 +93,26 @@ function watchPayload() as String {
 function publishPhoneComplication() as Void {
     var percent = phonePercent();
     if (percent == null) {
-        Complications.updateComplication(0, {
-            :value => "---",
-            :units => null
-        });
         return;
     }
-    Complications.updateComplication(0, {
-        :value => percent,
-        :units => "%"
-    });
+    try {
+        Complications.updateComplication(0, {
+            :value => percent,
+            :units => "%"
+        });
+    } catch (ex) {
+    }
 }
+
+// The transmit callback target has to stay referenced. A listener that only
+// lives in a local variable can be collected while the send is still in
+// flight, and the late callback will reboot the watch.
+(:background)
+var _quietListener as QuietTransmit?;
+(:background)
+var _exitListener as ExitAfterTransmit?;
+(:background)
+var _backgroundFinished as Boolean = false;
 
 (:background)
 class QuietTransmit extends Communications.ConnectionListener {
@@ -123,33 +134,66 @@ class ExitAfterTransmit extends Communications.ConnectionListener {
     }
 
     public function onComplete() as Void {
-        Background.exit(null);
+        finishBackground();
     }
 
     public function onError() as Void {
-        Background.exit(null);
+        finishBackground();
     }
 }
 
 (:background)
+function finishBackground() as Void {
+    if (_backgroundFinished) {
+        return;
+    }
+    _backgroundFinished = true;
+    Background.exit(0);
+}
+
+(:background)
 function transmitWatchBattery(exitAfter as Boolean) as Void {
-    var listener = exitAfter ? new ExitAfterTransmit() : new QuietTransmit();
+    var listener = exitAfter ? _exitListener as Communications.ConnectionListener? : _quietListener as Communications.ConnectionListener?;
+    if (listener == null) {
+        if (exitAfter) {
+            _exitListener = new ExitAfterTransmit();
+            listener = _exitListener;
+        } else {
+            _quietListener = new QuietTransmit();
+            listener = _quietListener;
+        }
+    }
     try {
-        Communications.transmit(watchPayload(), null, listener);
+        Communications.transmit(watchPayload(), null, listener as Communications.ConnectionListener);
     } catch (ex) {
         if (exitAfter) {
-            Background.exit(null);
+            finishBackground();
         }
+    }
+}
+
+(:background)
+function disarmBackground() as Void {
+    try {
+        Background.deleteTemporalEvent();
+    } catch (ex) {
+    }
+    try {
+        Background.deletePhoneAppMessageEvent();
+    } catch (ex) {
     }
 }
 
 (:background :glance)
 function registerSync() as Void {
-    if (!Background.getPhoneAppMessageEventRegistered()) {
-        Background.registerForPhoneAppMessageEvent();
-    }
-    if (Background.getTemporalEventRegisteredTime() == null) {
-        // Five minutes is the shortest interval Connect IQ allows.
-        Background.registerForTemporalEvent(new Time.Duration(5 * 60));
+    try {
+        if (!Background.getPhoneAppMessageEventRegistered()) {
+            Background.registerForPhoneAppMessageEvent();
+        }
+        if (Background.getTemporalEventRegisteredTime() == null) {
+            // Five minutes is the shortest interval Connect IQ allows.
+            Background.registerForTemporalEvent(new Time.Duration(5 * 60));
+        }
+    } catch (ex) {
     }
 }

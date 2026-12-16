@@ -10,6 +10,6 @@ class PhoneBatteryFieldService extends System.ServiceDelegate {
 
     public function onPhoneAppMessage(msg as Communications.PhoneAppMessage) as Void {
         applyPhoneMessage(msg.data);
-        Background.exit(null);
+        Background.exit(0);
     }
 }

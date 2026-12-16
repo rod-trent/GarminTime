@@ -10,13 +10,21 @@ class PhoneBatteryService extends System.ServiceDelegate {
     }
 
     public function onPhoneAppMessage(msg as Communications.PhoneAppMessage) as Void {
-        applyPhoneMessage(msg.data);
-        publishPhoneComplication();
-        transmitWatchBattery(true);
+        try {
+            applyPhoneMessage(msg.data);
+            publishPhoneComplication();
+            transmitWatchBattery(true);
+        } catch (ex) {
+            finishBackground();
+        }
     }
 
     public function onTemporalEvent() as Void {
-        publishPhoneComplication();
-        transmitWatchBattery(true);
+        try {
+            publishPhoneComplication();
+            transmitWatchBattery(true);
+        } catch (ex) {
+            finishBackground();
+        }
     }
 }

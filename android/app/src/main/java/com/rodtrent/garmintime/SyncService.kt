@@ -18,14 +18,37 @@ class SyncService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        startInForeground()
-        (application as GarminTimeApp).bridge.start()
+        if (!becomeForeground()) {
+            stopSelf()
+            return
+        }
+        startBridge()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        startInForeground()
-        (application as GarminTimeApp).bridge.start()
+        if (!becomeForeground()) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        startBridge()
         return START_STICKY
+    }
+
+    private fun startBridge() {
+        try {
+            (application as GarminTimeApp).bridge.start()
+        } catch (_: Exception) {
+            BatteryStore.setStatus(this, "Could not connect to Garmin Connect")
+        }
+    }
+
+    private fun becomeForeground(): Boolean {
+        return try {
+            startInForeground()
+            true
+        } catch (_: Exception) {
+            false
+        }
     }
 
     private fun startInForeground() {
@@ -43,7 +66,7 @@ class SyncService : Service() {
         }
         val notification = buildNotification()
         if (Build.VERSION.SDK_INT >= 34) {
-            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         } else {
             startForeground(NOTIFICATION_ID, notification)
         }

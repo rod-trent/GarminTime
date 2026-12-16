@@ -14,17 +14,23 @@ class PhoneBatteryApp extends Application.AppBase {
     }
 
     public function onStop(state as Dictionary?) as Void {
+        // Arm the background sync only after the screen has closed cleanly.
+        registerSync();
     }
 
     public function getInitialView() as [Views] or [Views, InputDelegates] {
-        registerSync();
-        Communications.registerForPhoneAppMessages(method(:onPhoneMessage));
+        // The previous build registered this on launch, then crashed the watch.
+        // Drop that schedule before drawing anything.
+        disarmBackground();
+        try {
+            Communications.registerForPhoneAppMessages(method(:onPhoneMessage));
+        } catch (ex) {
+        }
         return [new PhoneBatteryView()];
     }
 
     (:glance)
     public function getGlanceView() as [GlanceView] or [GlanceView, GlanceViewDelegate] or Null {
-        registerSync();
         return [new PhoneBatteryGlance()];
     }
 
@@ -37,6 +43,9 @@ class PhoneBatteryApp extends Application.AppBase {
         applyPhoneMessage(msg.data);
         publishPhoneComplication();
         transmitWatchBattery(false);
-        WatchUi.requestUpdate();
+        try {
+            WatchUi.requestUpdate();
+        } catch (ex) {
+        }
     }
 }

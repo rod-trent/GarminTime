@@ -12,16 +12,19 @@
         android:id="@+id/watch_percent"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="--%"
+        android:text="--"
         android:textColor="@color/text"
         android:textSize="36sp"
         android:textStyle="bold" />
 
     <TextView
-        android:layout_width="wrap_content"
+        android:id="@+id/primary_label"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="@string/watch_label"
-        android:textAllCaps="true"
+        android:ellipsize="end"
+        android:gravity="center"
+        android:maxLines="2"
+        android:text="@string/phone_label"
         android:textColor="@color/muted"
         android:textSize="12sp" />
 

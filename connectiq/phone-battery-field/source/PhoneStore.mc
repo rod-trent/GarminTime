@@ -9,7 +9,7 @@ function applyPhoneMessage(data as Object) as Void {
         return;
     }
     var text = data as String;
-    if ((text.length() < 3) || (text.substring(0, 2) != "p:")) {
+    if ((text.length() < 3) || !text.substring(0, 2).equals("p:")) {
         return;
     }
 

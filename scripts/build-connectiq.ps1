@@ -1,6 +1,9 @@
-# Builds both Connect IQ apps. Pass -Device names to compile extra targets.
+# Builds both Connect IQ apps.
+# -Device names compile sideload .prg files.
+# -Package exports the signed .iq files for the Connect IQ store.
 param(
-    [string[]]$Device = @("fenix7")
+    [string[]]$Device = @("fenix7"),
+    [switch]$Package
 )
 
 $ErrorActionPreference = "Stop"
@@ -30,6 +33,19 @@ $projects = @(
     @{ Name = "phone-battery"; Path = Join-Path $repo "connectiq\phone-battery" },
     @{ Name = "phone-battery-field"; Path = Join-Path $repo "connectiq\phone-battery-field" }
 )
+
+if ($Package) {
+    foreach ($project in $projects) {
+        $outDir = Join-Path $project.Path "bin"
+        New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+        $out = Join-Path $outDir "$($project.Name).iq"
+        Write-Host "Packaging $($project.Name)"
+        & $monkeyc -f (Join-Path $project.Path "monkey.jungle") -o $out -y $key -e -r -w
+        if ($LASTEXITCODE -ne 0) { throw "monkeyc failed for $($project.Name)" }
+        Write-Host "Wrote $out"
+    }
+    return
+}
 
 foreach ($project in $projects) {
     $outDir = Join-Path $project.Path "bin"
