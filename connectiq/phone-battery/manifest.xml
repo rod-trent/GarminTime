@@ -7,7 +7,7 @@
         entry="PhoneBatteryApp"
         launcherIcon="@Drawables.LauncherIcon"
         minApiLevel="4.2.0"
-        version="1.0.0">
+        version="1.0.1">
         <iq:products>
             <!-- BEGIN PRODUCTS -->
             <iq:product id="approachs50"/>

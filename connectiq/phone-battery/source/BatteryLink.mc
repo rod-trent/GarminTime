@@ -172,18 +172,6 @@ function transmitWatchBattery(exitAfter as Boolean) as Void {
     }
 }
 
-(:background)
-function disarmBackground() as Void {
-    try {
-        Background.deleteTemporalEvent();
-    } catch (ex) {
-    }
-    try {
-        Background.deletePhoneAppMessageEvent();
-    } catch (ex) {
-    }
-}
-
 (:background :glance)
 function registerSync() as Void {
     try {

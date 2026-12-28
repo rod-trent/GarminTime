@@ -10,6 +10,10 @@ import android.widget.RemoteViews
 
 class WatchBatteryWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
+        try {
+            SyncService.start(context)
+        } catch (_: Exception) {
+        }
         update(context)
     }
 

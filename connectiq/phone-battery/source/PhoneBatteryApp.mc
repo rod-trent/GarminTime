@@ -11,17 +11,17 @@ class PhoneBatteryApp extends Application.AppBase {
     }
 
     public function onStart(state as Dictionary?) as Void {
+        // Keep the background schedule armed. Opening the app used to delete it,
+        // and a missed onStop then left sync off until the app was closed cleanly.
+        registerSync();
     }
 
     public function onStop(state as Dictionary?) as Void {
-        // Arm the background sync only after the screen has closed cleanly.
         registerSync();
     }
 
     public function getInitialView() as [Views] or [Views, InputDelegates] {
-        // The previous build registered this on launch, then crashed the watch.
-        // Drop that schedule before drawing anything.
-        disarmBackground();
+        registerSync();
         try {
             Communications.registerForPhoneAppMessages(method(:onPhoneMessage));
         } catch (ex) {
@@ -31,6 +31,8 @@ class PhoneBatteryApp extends Application.AppBase {
 
     (:glance)
     public function getGlanceView() as [GlanceView] or [GlanceView, GlanceViewDelegate] or Null {
+        // Scrolling to the glance is enough to restore a schedule that was lost.
+        registerSync();
         return [new PhoneBatteryGlance()];
     }
 

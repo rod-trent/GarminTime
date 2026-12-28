@@ -34,6 +34,14 @@ class SyncService : Service() {
         return START_STICKY
     }
 
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        try {
+            start(this)
+        } catch (_: Exception) {
+        }
+        super.onTaskRemoved(rootIntent)
+    }
+
     private fun startBridge() {
         try {
             (application as GarminTimeApp).bridge.start()

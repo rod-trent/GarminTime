@@ -21,6 +21,9 @@ class PhoneBatteryFieldApp extends Application.AppBase {
     }
 
     public function getInitialView() as [Views] or [Views, InputDelegates] {
+        if (!Background.getPhoneAppMessageEventRegistered()) {
+            Background.registerForPhoneAppMessageEvent();
+        }
         Communications.registerForPhoneAppMessages(method(:onPhoneMessage));
         return [new PhoneBatteryFieldView()];
     }
