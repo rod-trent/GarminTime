@@ -40,7 +40,9 @@ Outputs:
 
 Sideload both with the Connect IQ SDK (`monkeydo`) or copy them on with Garmin Express. In the simulator, the phone battery stays `---` until the Android app sends a message.
 
-Open the watch app once after installing it. That registers a background update every five minutes, which is the shortest interval Connect IQ allows. The phone also sends its battery when the percentage changes, and again every 15 minutes. Each of those messages gets a watch-battery reply.
+Open the watch app once after installing it. That registers a background update every five minutes, which is the shortest interval Connect IQ allows. The phone also sends its battery when the percentage changes, and again every 15 minutes. Each of those messages gets a watch-battery reply. The phone answers a watch reading only when the watch started the exchange, so a slow link during charging does not turn into a pile of extra messages.
+
+If the phone app says Garmin Connect stopped updating the watch, force close Garmin Connect and open it again. Garmin Connect can stop delivering Connect IQ messages while it still shows the watch as connected, including around a charge.
 
 ## Build the Android app
 
