@@ -19,11 +19,11 @@ object BatteryStore {
         return PhoneCharge(if (percent in 0..100) percent else -1, manager.isCharging)
     }
 
-    fun saveWatch(context: Context, percent: Int, charging: Boolean) {
+    fun saveWatch(context: Context, percent: Int, charging: Boolean, at: Long = System.currentTimeMillis()) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putInt(WATCH_PERCENT, percent.coerceIn(0, 100))
             .putBoolean(WATCH_CHARGING, charging)
-            .putLong(WATCH_AT, System.currentTimeMillis())
+            .putLong(WATCH_AT, at)
             .apply()
     }
 
