@@ -15,36 +15,26 @@ class SyncPolicyTest {
     }
 
     @Test
-    fun unchangedPhoneReadingIsNotResent() {
-        assertFalse(SyncPolicy.phoneReadingChanged("p:80:1", "p:80:1"))
-        assertTrue(SyncPolicy.phoneReadingChanged("p:80:1", "p:81:1"))
-        assertTrue(SyncPolicy.phoneReadingChanged(null, "p:80:0"))
-        assertFalse(SyncPolicy.phoneReadingChanged("p:80:0", null))
+    fun unchangedReadingWaitsForTheRefreshInterval() {
+        assertFalse(SyncPolicy.needsDelivery("p:80:1", "p:80:1", 0L, 60_000L))
+        assertTrue(SyncPolicy.needsDelivery("p:80:1", "p:80:1", 0L, SyncPolicy.REFRESH_MS))
+        assertTrue(SyncPolicy.needsDelivery("p:81:1", "p:80:1", 0L, 1_000L))
+        assertTrue(SyncPolicy.needsDelivery("p:80:1", null, 0L, 1_000L))
     }
 
     @Test
-    fun replyToOurSendDoesNotStartAnotherSend() {
-        val sentAt = 1_000L
-        assertFalse(SyncPolicy.watchSpokeFirst(true, sentAt, sentAt + 3_000L))
-        assertFalse(SyncPolicy.watchSpokeFirst(true, sentAt, sentAt + SyncPolicy.REPLY_WINDOW_MS))
+    fun backoffGrowsAndIsCapped() {
+        assertEquals(0L, SyncPolicy.backoff(0))
+        assertTrue(SyncPolicy.backoff(2) > SyncPolicy.backoff(1))
+        assertEquals(SyncPolicy.backoff(6), SyncPolicy.backoff(50))
     }
 
     @Test
-    fun watchReadingOutsideTheReplyWindowIsAnswered() {
-        val sentAt = 1_000L
-        assertTrue(SyncPolicy.watchSpokeFirst(false, sentAt, sentAt + 1_000L))
-        assertTrue(SyncPolicy.watchSpokeFirst(true, sentAt, sentAt + SyncPolicy.REPLY_WINDOW_MS + 1))
-    }
-
-    @Test
-    fun silentSendTimesOutAndThenAsksForAGarminConnectRestart() {
-        assertFalse(SyncPolicy.sendTimedOut(true, 0L, SyncPolicy.SEND_TIMEOUT_MS))
-        assertTrue(SyncPolicy.sendTimedOut(true, 0L, SyncPolicy.SEND_TIMEOUT_MS + 1))
-        assertFalse(SyncPolicy.sendTimedOut(false, 0L, SyncPolicy.SEND_TIMEOUT_MS + 1))
-
-        assertFalse(SyncPolicy.shouldResetLink(1))
-        assertTrue(SyncPolicy.shouldResetLink(2))
-        assertFalse(SyncPolicy.shouldAskToRestartGarminConnect(3))
-        assertTrue(SyncPolicy.shouldAskToRestartGarminConnect(4))
+    fun restartHintNeedsRepeatedTrouble() {
+        assertFalse(SyncPolicy.shouldAskToRestart(1, 1, true))
+        assertTrue(SyncPolicy.shouldAskToRestart(SyncPolicy.FAILURES_BEFORE_HINT, 0, false))
+        assertTrue(SyncPolicy.shouldAskToRestart(0, SyncPolicy.UNANSWERED_BEFORE_HINT, true))
+        // A watch app that was never opened has not started reporting yet.
+        assertFalse(SyncPolicy.shouldAskToRestart(0, SyncPolicy.UNANSWERED_BEFORE_HINT, false))
     }
 }
